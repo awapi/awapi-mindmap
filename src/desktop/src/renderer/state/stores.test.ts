@@ -237,6 +237,19 @@ describe('setNodeShape', () => {
     useMindMapStore.getState().setNodeShape([id], 'circle');
     const node = useMindMapStore.getState().mindMap!.nodes.find((n) => n.id === id)!;
     expect(node.shape).toBe('circle');
+    expect(node.width).toBe(80);
+    expect(node.height).toBe(80);
+  });
+
+  it('squares non-square dimensions around the node centre when converting to circle', () => {
+    const id = useMindMapStore.getState().mindMap!.nodes[0].id;
+    useMindMapStore.getState().resizeNode(id, 300, 100, { x: 100, y: 100 });
+    useMindMapStore.getState().setNodeShape([id], 'circle');
+    const node = useMindMapStore.getState().mindMap!.nodes.find((n) => n.id === id)!;
+    expect(node.shape).toBe('circle');
+    expect(node.width).toBe(200);
+    expect(node.height).toBe(200);
+    expect(node.position).toEqual({ x: 150, y: 50 });
   });
 });
 

@@ -26,6 +26,45 @@ function autosaveFile(): string {
   return join(app.getPath('userData'), 'autosave.awmm');
 }
 
+function sessionFile(): string {
+  return join(app.getPath('userData'), 'session.json');
+}
+
+async function loadLastSessionPath(): Promise<string | undefined> {
+  try {
+    const raw = await fs.readFile(sessionFile(), 'utf8');
+    const parsed = JSON.parse(raw) as { lastFilePath?: unknown };
+    if (typeof parsed.lastFilePath === 'string' && parsed.lastFilePath.length > 0) {
+      await fs.access(parsed.lastFilePath);
+      return parsed.lastFilePath;
+    }
+  } catch {
+    /* session file missing, invalid, or target file no longer exists */
+  }
+  return undefined;
+}
+
+async function saveLastSessionPath(filePath: string | undefined): Promise<void> {
+  try {
+    await fs.writeFile(
+      sessionFile(),
+      JSON.stringify({ lastFilePath: filePath ?? null }, null, 2),
+      'utf8',
+    );
+  } catch {
+    /* non-fatal */
+  }
+}
+
+async function hasAutosave(): Promise<boolean> {
+  try {
+    await fs.access(autosaveFile());
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function loadRecents(): Promise<string[]> {
   try {
     const raw = await fs.readFile(recentsFile(), 'utf8');
@@ -174,7 +213,10 @@ function createWindow(startupPath?: string): BrowserWindow {
   if (state.recover) recoveryOffered = true;
   windowStates.set(wcId, state);
 
-  win.on('focus', () => void buildMenu());
+  win.on('focus', () => {
+    if (state.filePath) void saveLastSessionPath(state.filePath);
+    void buildMenu();
+  });
   win.on('closed', () => {
     windowStates.delete(wcId);
   });
@@ -447,6 +489,7 @@ function registerIpcHandlers(): void {
   ipcMain.handle(IpcChannel.SetFilePath, (event, filePath: string | undefined) => {
     const s = stateFor(event.sender);
     if (s) s.filePath = filePath;
+    if (filePath) void saveLastSessionPath(filePath);
   });
   ipcMain.handle(IpcChannel.SetHasMap, async (event, value: boolean) => {
     const s = stateFor(event.sender);
@@ -536,9 +579,14 @@ app.whenReady().then(async () => {
 
   // If launched by double-clicking a .awmm file (Windows/Linux the path is in
   // process.argv; macOS delivers it via `open-file`), load it in the first window.
+  // Otherwise, if there is no pending crash-recovery autosave, reopen the last
+  // file from the previous session (when it still exists on disk).
   const fromArgv = process.platform !== 'darwin' ? findAwmmInArgv(process.argv) : undefined;
-  createWindow(fromArgv ?? earlyOpenPath);
+  const explicitPath = fromArgv ?? earlyOpenPath;
   earlyOpenPath = undefined;
+  const startupPath =
+    explicitPath ?? ((await hasAutosave()) ? undefined : await loadLastSessionPath());
+  createWindow(startupPath);
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

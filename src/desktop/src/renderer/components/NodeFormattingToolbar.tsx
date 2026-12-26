@@ -75,15 +75,48 @@ export function NodeFormattingToolbar({
   const setNodeBorderColor = useMindMapStore((s) => s.setNodeBorderColor);
   const setNodeFontSize = useMindMapStore((s) => s.setNodeFontSize);
   const setNodeTextAlign = useMindMapStore((s) => s.setNodeTextAlign);
-  const { setNodes } = useReactFlow();
+  const { getNodes, setNodes } = useReactFlow();
   const selectionKey = nodeIds.join(',');
   const { offset, dragHandleProps } = useDraggableToolbar(selectionKey);
 
   const idSet = new Set(nodeIds);
 
   const applyShape = (shape: NodeShape) => {
-    setNodeShape(nodeIds, shape);
     const type = nodeTypeForShape(shape);
+    if (shape === 'circle') {
+      const dims: Record<
+        string,
+        { width: number; height: number; position: { x: number; y: number } }
+      > = {};
+      for (const n of getNodes()) {
+        if (!idSet.has(n.id)) continue;
+        const w = n.measured?.width ?? n.width;
+        const h = n.measured?.height ?? n.height;
+        const hasDims = w != null && h != null;
+        const size = hasDims ? Math.max(24, Math.round((w + h) / 2)) : 80;
+        const position = hasDims
+          ? { x: n.position.x + (w - size) / 2, y: n.position.y + (h - size) / 2 }
+          : n.position;
+        dims[n.id] = { width: size, height: size, position };
+      }
+      setNodeShape(nodeIds, shape, dims);
+      setNodes((nds) =>
+        nds.map((n) => {
+          const d = dims[n.id];
+          if (!d) return n;
+          return {
+            ...n,
+            type,
+            width: d.width,
+            height: d.height,
+            position: d.position,
+            data: { ...n.data, shape },
+          };
+        }),
+      );
+      return;
+    }
+    setNodeShape(nodeIds, shape);
     setNodes((nds) =>
       nds.map((n) => (idSet.has(n.id) ? { ...n, type, data: { ...n.data, shape } } : n)),
     );

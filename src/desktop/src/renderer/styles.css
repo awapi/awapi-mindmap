@@ -620,6 +620,24 @@ body,
   top: 0;
 }
 
+/* Corner handles — visual dot appears diagonally outward from the connection point */
+.react-flow__node-editableNode .react-flow__handle.handle-corner-tl::after {
+  top: calc(-11px * var(--zoom-inv, 1));
+  left: calc(-11px * var(--zoom-inv, 1));
+}
+.react-flow__node-editableNode .react-flow__handle.handle-corner-tr::after {
+  top: calc(-11px * var(--zoom-inv, 1));
+  left: calc(11px * var(--zoom-inv, 1));
+}
+.react-flow__node-editableNode .react-flow__handle.handle-corner-bl::after {
+  top: calc(11px * var(--zoom-inv, 1));
+  left: calc(-11px * var(--zoom-inv, 1));
+}
+.react-flow__node-editableNode .react-flow__handle.handle-corner-br::after {
+  top: calc(11px * var(--zoom-inv, 1));
+  left: calc(11px * var(--zoom-inv, 1));
+}
+
 .react-flow__node-editableNode:hover .react-flow__handle,
 .react-flow__node-editableNode.selected .react-flow__handle,
 .react-flow__node-stickyNote:hover .react-flow__handle,
@@ -633,6 +651,7 @@ body,
   width: calc(8px * var(--zoom-inv, 1)) !important;
   height: calc(8px * var(--zoom-inv, 1)) !important;
   border-width: calc(1px * var(--zoom-inv, 1)) !important;
+  z-index: 2;
 }
 .react-flow__resize-control.line {
   border-width: calc(0.5px * var(--zoom-inv, 1)) !important;

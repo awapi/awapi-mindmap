@@ -67,7 +67,14 @@ export interface MindMapState {
       position?: { x: number; y: number };
     }>,
   ) => void;
-  setNodeShape: (ids: string[], shape: NodeShape) => void;
+  setNodeShape: (
+    ids: string[],
+    shape: NodeShape,
+    dimensions?: Record<
+      string,
+      { width: number; height: number; position?: { x: number; y: number } }
+    >,
+  ) => void;
   setNodeColor: (ids: string[], color: string | undefined) => void;
   setNodeBorderColor: (ids: string[], borderColor: string | undefined) => void;
   setNodeFontSize: (ids: string[], fontSize: number | undefined) => void;
@@ -333,7 +340,7 @@ export const useMindMapStore = create<MindMapState>()((set) => ({
       };
     }),
 
-  setNodeShape: (ids, shape) =>
+  setNodeShape: (ids, shape, dimensions) =>
     set((s) => {
       if (!s.mindMap || ids.length === 0) return {};
       const idSet = new Set(ids);
@@ -342,7 +349,31 @@ export const useMindMapStore = create<MindMapState>()((set) => ({
         future: [],
         mindMap: {
           ...s.mindMap,
-          nodes: s.mindMap.nodes.map((n) => (idSet.has(n.id) ? { ...n, shape } : n)),
+          nodes: s.mindMap.nodes.map((n) => {
+            if (!idSet.has(n.id)) return n;
+            const dim = dimensions?.[n.id];
+            if (dim) {
+              return {
+                ...n,
+                shape,
+                width: dim.width,
+                height: dim.height,
+                ...(dim.position ? { position: dim.position } : {}),
+              };
+            }
+            if (shape === 'circle') {
+              const hasDims = n.width != null && n.height != null;
+              const size = hasDims ? Math.max(24, Math.round((n.width! + n.height!) / 2)) : 80;
+              const position = hasDims
+                ? {
+                    x: n.position.x + (n.width! - size) / 2,
+                    y: n.position.y + (n.height! - size) / 2,
+                  }
+                : n.position;
+              return { ...n, shape, width: size, height: size, position };
+            }
+            return { ...n, shape };
+          }),
           updatedAt: new Date().toISOString(),
         },
         isDirty: true,
